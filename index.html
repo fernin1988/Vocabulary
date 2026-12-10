@@ -85,9 +85,9 @@ function rWords(){
 function rPractice(){
   const top=`<div class="bar"><button class="icon" data-a="exit">‹</button><h1>${esc(p.title)}</h1></div>`;
   if(p.stage==='setup')return top+`<div class="center"><h2>${p.words.length} palabras</h2><div class="seg"><button class="${p.dir==='es'?'on':''}" data-a="dir-es">Español → Inglés</button><button class="${p.dir==='en'?'on':''}" data-a="dir-en">Inglés → Español</button></div><button class="primary" data-a="start">Empezar</button></div>`;
-  if(p.stage==='done')return top+`<div class="center"><h2>¡Terminado! 🎉</h2><p>Acertadas a la primera: ${p.first} de ${p.total}</p><button class="primary" data-a="start">Practicar de nuevo</button></div>`;
+  if(p.stage==='done')return top+`<div class="center"><h2>¡Terminado! 🎉</h2><p>Aciertos: ${p.first} de ${p.total}</p>${p.fails.length?`<div style="width:100%;text-align:left"><h3>Palabras falladas</h3>${p.fails.map(f=>`<div class="row"><div class="grow"><b>${esc(f.q)}</b><small><span style="color:var(--ok)">Correcto: ${esc(f.exp)}</span> · Escribiste: ${esc(f.ans)}</small></div></div>`).join('')}</div>`:'<p>¡Sin ningún fallo! 👏</p>'}<button class="primary" data-a="start">Practicar de nuevo</button></div>`;
   const w=p.queue[0],q=p.dir==='es'?w.es:w.en,exp=p.dir==='es'?w.en:w.es;
-  const fb=p.out==='ok'?'<div class="fb ok">✓ ¡Correcto!</div>':p.out==='ko'?`<div class="fb ko">✗ Incorrecto<br><span style="color:var(--tx)">Respuesta: ${esc(exp)}</span></div>`:'<div class="fb"></div>';
+  const fb=p.out==='ok'?'<div class="fb ok">✓ ¡Correcto!</div>':p.out==='ko'?'<div class="fb ko">✗ Incorrecto</div>':'<div class="fb"></div>';
   return top+`<div class="prog"><i style="width:${(p.total-p.queue.length)/p.total*100}%"></i></div><small style="text-align:center">${p.dir==='es'?'Escribe en inglés':'Escribe en español'}</small><div class="q">${esc(q)}</div><input id="ans" autofocus autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Tu respuesta" value="${esc(p.ans)}" ${p.out?'readonly':''}>${fb}<button class="primary" data-a="${p.out?'next':'check'}">${p.out?'Siguiente':'Comprobar'}</button>`;
 }
 function rBackup(){
@@ -127,15 +127,15 @@ function act(a,id){
     case 'practice-topic':setup(T().words,T().name,{s:'words',fid:v.fid,tid:v.tid});break;
     case 'dir-es':p.dir='es';render();break;
     case 'dir-en':p.dir='en';render();break;
-    case 'start':{p.queue=p.words.slice().sort(()=>Math.random()-.5);p.total=p.queue.length;p.first=0;p.failed=new Set();p.ans='';p.out=null;p.stage='q';render();break}
+    case 'start':{p.queue=p.words.slice().sort(()=>Math.random()-.5);p.total=p.queue.length;p.first=0;p.fails=[];clearTimeout(p.timer);p.ans='';p.out=null;p.stage='q';render();break}
     case 'check':{const w=p.queue[0],exp=p.dir==='es'?w.en:w.es,ans=document.getElementById('ans').value;
       if(!ans.trim())break;
       const ok=exp.split('/').map(norm).includes(norm(ans));
       p.ans=ans;p.out=ok?'ok':'ko';
-      if(ok){w.ok++;if(!p.failed.has(w.id))p.first++}else{w.ko++;p.failed.add(w.id)}
-      save();render();break}
-    case 'next':{const w=p.queue.shift();if(p.out==='ko')p.queue.push(w);p.out=null;p.ans='';if(!p.queue.length)p.stage='done';render();break}
-    case 'exit':v=p.back;p=null;render();break;
+      if(ok){w.ok++;p.first++}else{w.ko++;p.fails.push({q:p.dir==='es'?w.es:w.en,exp,ans:ans.trim()})}
+      save();render();p.timer=setTimeout(()=>act('next'),ok?700:1200);break}
+    case 'next':{clearTimeout(p.timer);if(!p.out)break;p.queue.shift();p.out=null;p.ans='';if(!p.queue.length)p.stage='done';render();break}
+    case 'exit':clearTimeout(p.timer);v=p.back;p=null;render();break;
     case 'backup':v={s:'backup'};render();break;
     case 'copy':{const t=document.getElementById('bk');t.select();try{navigator.clipboard.writeText(t.value)}catch(e){document.execCommand('copy')}break}
     case 'restore':{try{const d=JSON.parse(document.getElementById('bk').value);
