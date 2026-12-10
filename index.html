@@ -84,11 +84,11 @@ function rWords(){
 }
 function rPractice(){
   const top=`<div class="bar"><button class="icon" data-a="exit">‹</button><h1>${esc(p.title)}</h1></div>`;
-  if(p.stage==='setup')return top+`<div class="center"><h2>${p.words.length} palabras</h2><div class="seg"><button class="${p.dir==='es'?'on':''}" data-a="dir-es">Español → Inglés</button><button class="${p.dir==='en'?'on':''}" data-a="dir-en">Inglés → Español</button></div><button class="primary" data-a="start">Empezar</button></div>`;
-  if(p.stage==='done')return top+`<div class="center"><h2>¡Terminado! 🎉</h2><p>Aciertos: ${p.first} de ${p.total}</p>${p.fails.length?`<div style="width:100%;text-align:left"><h3>Palabras falladas</h3>${p.fails.map(f=>`<div class="row"><div class="grow"><b>${esc(f.q)}</b><small><span style="color:var(--ok)">Correcto: ${esc(f.exp)}</span> · Escribiste: ${esc(f.ans)}</small></div></div>`).join('')}</div>`:'<p>¡Sin ningún fallo! 👏</p>'}<button class="primary" data-a="start">Practicar de nuevo</button></div>`;
+  if(p.stage==='setup')return top+`<div class="center"><h2>${p.words.length} palabras disponibles</h2><div style="width:100%;text-align:left"><small>¿Cuántas quieres practicar? (se eligen al azar)</small><input id="num" type="number" inputmode="numeric" min="1" max="${p.words.length}" value="${p.n}" style="margin-top:6px"></div><div class="seg"><button class="${p.dir==='es'?'on':''}" data-a="dir-es">Español → Inglés</button><button class="${p.dir==='en'?'on':''}" data-a="dir-en">Inglés → Español</button></div><button class="primary" data-a="start">Empezar</button></div>`;
+  if(p.stage==='done')return top+`<div class="center"><h2>¡Terminado! 🎉</h2><p>Aciertos: ${p.first} de ${p.total}</p>${p.fails.length?`<div style="width:100%;text-align:left"><h3>Palabras falladas</h3>${p.fails.map(f=>`<div class="row"><div class="grow"><b>${esc(f.q)}</b><small><span style="color:var(--ok)">Correcto: ${esc(f.exp)}</span> · Escribiste: ${esc(f.ans)||'(en blanco)'}</small></div></div>`).join('')}</div>`:'<p>¡Sin ningún fallo! 👏</p>'}<button class="primary" data-a="start">Practicar de nuevo</button></div>`;
   const w=p.queue[0],q=p.dir==='es'?w.es:w.en,exp=p.dir==='es'?w.en:w.es;
   const fb=p.out==='ok'?'<div class="fb ok">✓ ¡Correcto!</div>':p.out==='ko'?'<div class="fb ko">✗ Incorrecto</div>':'<div class="fb"></div>';
-  return top+`<div class="prog"><i style="width:${(p.total-p.queue.length)/p.total*100}%"></i></div><small style="text-align:center">${p.dir==='es'?'Escribe en inglés':'Escribe en español'}</small><div class="q">${esc(q)}</div><input id="ans" autofocus autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Tu respuesta" value="${esc(p.ans)}" ${p.out?'readonly':''}>${fb}<button class="primary" data-a="${p.out?'next':'check'}">${p.out?'Siguiente':'Comprobar'}</button>`;
+  return top+`<div class="prog"><i style="width:${(p.total-p.queue.length)/p.total*100}%"></i></div><small style="text-align:center">${p.dir==='es'?'Escribe en inglés':'Escribe en español'}</small><div class="q">${esc(q)}</div><input id="ans" autofocus autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Tu respuesta (vacío = saltar)" value="${esc(p.ans)}" ${p.out?'readonly':''}>${fb}<button class="primary" data-a="${p.out?'next':'check'}">${p.out?'Siguiente':'Comprobar'}</button>`;
 }
 function rBackup(){
   return `<div class="bar"><button class="icon" data-a="home">‹</button><h1>Copia de seguridad</h1></div><div class="card"><small>Copia este texto y guárdalo (Notas, correo…). Para restaurar, pégalo aquí y pulsa Restaurar.</small><textarea id="bk">${esc(JSON.stringify(data))}</textarea><button class="primary" data-a="copy">Copiar</button><button class="link" data-a="restore">Restaurar desde el texto</button></div>`;
@@ -98,7 +98,7 @@ function render(){
   el.innerHTML=({folders:rFolders,topics:rTopics,words:rWords,practice:rPractice,backup:rBackup})[v.s]();
   const f=el.querySelector('[autofocus]');if(f)f.focus();
 }
-function setup(words,title,back){p={words,title,back,dir:'es',stage:'setup',ans:'',out:null};v={s:'practice'};render()}
+function setup(words,title,back){p={words,title,back,dir:'es',n:Math.min(words.length,20),stage:'setup',ans:'',out:null};v={s:'practice'};render()}
 function parse(text){
   const seps=['\t',';','=',','],res=[];
   for(const line of text.split(/\r?\n/)){
@@ -108,6 +108,7 @@ function parse(text){
   }
   return res;
 }
+function readN(){const e=document.getElementById('num'),n=e?parseInt(e.value,10):NaN;return Math.max(1,Math.min(p.words.length,isNaN(n)?p.n:n))}
 function act(a,id){
   switch(a){
     case 'add-folder':{const n=prompt('Nombre de la carpeta (ej. A2.1)');if(n&&n.trim()){data.folders.push({id:uid(),name:n.trim(),topics:[]});save();render()}break}
@@ -125,12 +126,11 @@ function act(a,id){
     case 'do-import':{const ws=parse(document.getElementById('imp').value);if(ws.length){T().words.push(...ws);save();v.imp=false;render()}else alert('No se detectó ninguna palabra. Usa: español [tabulador] inglés')}break;
     case 'practice-folder':setup(F().topics.flatMap(t=>t.words),F().name,{s:'topics',fid:v.fid});break;
     case 'practice-topic':setup(T().words,T().name,{s:'words',fid:v.fid,tid:v.tid});break;
-    case 'dir-es':p.dir='es';render();break;
-    case 'dir-en':p.dir='en';render();break;
-    case 'start':{p.queue=p.words.slice().sort(()=>Math.random()-.5);p.total=p.queue.length;p.first=0;p.fails=[];clearTimeout(p.timer);p.ans='';p.out=null;p.stage='q';render();break}
+    case 'dir-es':p.n=readN();p.dir='es';render();break;
+    case 'dir-en':p.n=readN();p.dir='en';render();break;
+    case 'start':{p.n=readN();const a=p.words.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}p.queue=a.slice(0,p.n);p.total=p.queue.length;p.first=0;p.fails=[];clearTimeout(p.timer);p.ans='';p.out=null;p.stage='q';render();break}
     case 'check':{const w=p.queue[0],exp=p.dir==='es'?w.en:w.es,ans=document.getElementById('ans').value;
-      if(!ans.trim())break;
-      const ok=exp.split('/').map(norm).includes(norm(ans));
+      const ok=ans.trim()!==''&&exp.split('/').map(norm).includes(norm(ans));
       p.ans=ans;p.out=ok?'ok':'ko';
       if(ok){w.ok++;p.first++}else{w.ko++;p.fails.push({q:p.dir==='es'?w.es:w.en,exp,ans:ans.trim()})}
       save();render();p.timer=setTimeout(()=>act('next'),ok?700:1200);break}
