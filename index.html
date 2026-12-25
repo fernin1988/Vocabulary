@@ -102,19 +102,26 @@ function rSFolders(){
   (items.length?'':'<p class="empty">Aún no tienes carpetas. Créalas en el modo práctica.</p>')+
   items.map(f=>`<div class="row" data-a="open-sfolder" data-id="${f.id}"><div class="grow"><b>${esc(f.name)}</b><small>${f.topics.length} temas · ${count(f)} palabras</small></div><span style="color:var(--mu)">›</span></div>`).join('');
 }
+function rSTopics(){
+  const f=F(),items=f.topics.filter(t=>t.words.length).sort((a,b)=>cmp(a.name,b.name)),n=count(f);
+  return `<div class="bar"><button class="icon" data-a="back-sfolders">‹</button><h1>${esc(f.name)}</h1></div>`+
+  (n?`<button class="primary" data-a="study-all" style="margin-bottom:14px">Ver toda la carpeta · ${n} palabras</button>`:'<p class="empty">Esta carpeta no tiene palabras todavía.</p>')+
+  (items.length?'<small style="margin-bottom:8px">O elige un tema:</small>':'')+
+  items.map(t=>`<div class="row" data-a="study-topic" data-id="${t.id}"><div class="grow"><b>${esc(t.name)}</b><small>${t.words.length} palabras</small></div><span style="color:var(--mu)">›</span></div>`).join('');
+}
 function rSFolder(){
-  const f=F(),h=v.hide||'none',topics=f.topics.filter(t=>t.words.length).sort((a,b)=>cmp(a.name,b.name));
+  const f=F(),h=v.hide||'none',topics=f.topics.filter(t=>t.words.length&&(!v.tid||t.id===v.tid)).sort((a,b)=>cmp(a.name,b.name));
   const seg=`<div class="seg" style="margin-bottom:6px"><button class="${h==='none'?'on':''}" data-a="hide-none">Todo</button><button class="${h==='en'?'on':''}" data-a="hide-en">Ocultar inglés</button><button class="${h==='es'?'on':''}" data-a="hide-es">Ocultar español</button></div>`;
   const hint=h==='none'?'':'<small style="margin-bottom:10px">Toca una palabra para ver u ocultar su traducción.</small>';
   const cell=(w,side)=>(h===side&&!v.rev.includes(w.id))?'<span style="color:var(--mu)">•••</span>':esc(side==='es'?w.es:w.en);
-  return `<div class="bar"><button class="icon" data-a="back-sfolders">‹</button><h1>${esc(f.name)}</h1></div>`+seg+hint+
+  return `<div class="bar"><button class="icon" data-a="back-stopics">‹</button><h1>${esc(v.tid?T().name:f.name)}</h1></div>`+seg+hint+
   (topics.length?'':'<p class="empty">Esta carpeta no tiene palabras todavía.</p>')+
   topics.map(t=>`<h3 style="margin:18px 0 8px;color:var(--mu)">${esc(t.name)} · ${t.words.length}</h3>`+
     t.words.map(w=>`<div class="row" data-a="rev" data-id="${w.id}"><div class="grow pair"><span>${cell(w,'es')}</span><span style="color:var(--mu)">${cell(w,'en')}</span></div></div>`).join('')).join('');
 }
 function render(){
   const el=document.getElementById('app');
-  el.innerHTML=({menu:rMenu,sfolders:rSFolders,sfolder:rSFolder,folders:rFolders,topics:rTopics,words:rWords,practice:rPractice,backup:rBackup})[v.s]();
+  el.innerHTML=({menu:rMenu,sfolders:rSFolders,stopics:rSTopics,sfolder:rSFolder,folders:rFolders,topics:rTopics,words:rWords,practice:rPractice,backup:rBackup})[v.s]();
   const f=el.querySelector('[autofocus]');if(f)f.focus();
 }
 function setup(words,title,back){p={words,title,back,dir:'es',n:Math.min(words.length,20),stage:'setup',ans:'',out:null};v={s:'practice'};render()}
@@ -133,7 +140,10 @@ function act(a,id){
     case 'menu':v={s:'menu'};render();break;
     case 'mode-practice':v={s:'folders'};render();break;
     case 'mode-study':v={s:'sfolders'};render();break;
-    case 'open-sfolder':v={s:'sfolder',fid:id,hide:'none',rev:[]};render();break;
+    case 'open-sfolder':v={s:'stopics',fid:id};render();break;
+    case 'study-all':v={s:'sfolder',fid:v.fid,tid:null,hide:'none',rev:[]};render();break;
+    case 'study-topic':v={s:'sfolder',fid:v.fid,tid:id,hide:'none',rev:[]};render();break;
+    case 'back-stopics':v={s:'stopics',fid:v.fid};render();break;
     case 'back-sfolders':v={s:'sfolders'};render();break;
     case 'hide-none':case 'hide-en':case 'hide-es':v.hide=a.slice(5);v.rev=[];render();break;
     case 'rev':{const y=window.scrollY,i=v.rev.indexOf(id);if(i>=0)v.rev.splice(i,1);else v.rev.push(id);render();window.scrollTo(0,y);break}
