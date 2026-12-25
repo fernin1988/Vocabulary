@@ -55,14 +55,14 @@ const uid=()=>Math.random().toString(36).slice(2,9);
 const norm=s=>s.trim().toLowerCase().split(/\s+/).join(' ');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cmp=(a,b)=>a.localeCompare(b,'es',{numeric:true});
-let v={s:'folders'},p=null;
+let v={s:'menu'},p=null;
 const F=()=>data.folders.find(f=>f.id===v.fid);
 const T=()=>F().topics.find(t=>t.id===v.tid);
 const count=f=>f.topics.reduce((n,t)=>n+t.words.length,0);
 
 function rFolders(){
   const items=data.folders.slice().sort((a,b)=>cmp(a.name,b.name));
-  return `<div class="bar"><h1>Carpetas</h1><button class="icon" data-a="add-folder">＋</button></div>`+
+  return `<div class="bar"><button class="icon" data-a="menu">‹</button><h1>Carpetas</h1><button class="icon" data-a="add-folder">＋</button></div>`+
   (items.length?'':'<p class="empty">Crea tu primera carpeta, por ejemplo A2.1</p>')+
   items.map(f=>`<div class="row"><div class="grow" data-a="open-folder" data-id="${f.id}"><b>${esc(f.name)}</b><small>${f.topics.length} temas · ${count(f)} palabras</small></div><button class="del" data-a="del-folder" data-id="${f.id}">🗑</button></div>`).join('')+
   `<button class="link" data-a="backup">Copia de seguridad</button>`;
@@ -93,9 +93,28 @@ function rPractice(){
 function rBackup(){
   return `<div class="bar"><button class="icon" data-a="home">‹</button><h1>Copia de seguridad</h1></div><div class="card"><small>Copia este texto y guárdalo (Notas, correo…). Para restaurar, pégalo aquí y pulsa Restaurar.</small><textarea id="bk">${esc(JSON.stringify(data))}</textarea><button class="primary" data-a="copy">Copiar</button><button class="link" data-a="restore">Restaurar desde el texto</button></div>`;
 }
+function rMenu(){
+  return `<div class="center" style="padding-top:70px"><h1 style="flex:none;font-size:34px">Vocab</h1><p>¿Qué quieres hacer?</p><button class="primary" data-a="mode-study">📖 Modo estudio</button><button class="primary" data-a="mode-practice">✍️ Modo práctica</button></div>`;
+}
+function rSFolders(){
+  const items=data.folders.slice().sort((a,b)=>cmp(a.name,b.name));
+  return `<div class="bar"><button class="icon" data-a="menu">‹</button><h1>Estudiar</h1></div>`+
+  (items.length?'':'<p class="empty">Aún no tienes carpetas. Créalas en el modo práctica.</p>')+
+  items.map(f=>`<div class="row" data-a="open-sfolder" data-id="${f.id}"><div class="grow"><b>${esc(f.name)}</b><small>${f.topics.length} temas · ${count(f)} palabras</small></div><span style="color:var(--mu)">›</span></div>`).join('');
+}
+function rSFolder(){
+  const f=F(),h=v.hide||'none',topics=f.topics.filter(t=>t.words.length).sort((a,b)=>cmp(a.name,b.name));
+  const seg=`<div class="seg" style="margin-bottom:6px"><button class="${h==='none'?'on':''}" data-a="hide-none">Todo</button><button class="${h==='en'?'on':''}" data-a="hide-en">Ocultar inglés</button><button class="${h==='es'?'on':''}" data-a="hide-es">Ocultar español</button></div>`;
+  const hint=h==='none'?'':'<small style="margin-bottom:10px">Toca una palabra para ver u ocultar su traducción.</small>';
+  const cell=(w,side)=>(h===side&&!v.rev.includes(w.id))?'<span style="color:var(--mu)">•••</span>':esc(side==='es'?w.es:w.en);
+  return `<div class="bar"><button class="icon" data-a="back-sfolders">‹</button><h1>${esc(f.name)}</h1></div>`+seg+hint+
+  (topics.length?'':'<p class="empty">Esta carpeta no tiene palabras todavía.</p>')+
+  topics.map(t=>`<h3 style="margin:18px 0 8px;color:var(--mu)">${esc(t.name)} · ${t.words.length}</h3>`+
+    t.words.map(w=>`<div class="row" data-a="rev" data-id="${w.id}"><div class="grow pair"><span>${cell(w,'es')}</span><span style="color:var(--mu)">${cell(w,'en')}</span></div></div>`).join('')).join('');
+}
 function render(){
   const el=document.getElementById('app');
-  el.innerHTML=({folders:rFolders,topics:rTopics,words:rWords,practice:rPractice,backup:rBackup})[v.s]();
+  el.innerHTML=({menu:rMenu,sfolders:rSFolders,sfolder:rSFolder,folders:rFolders,topics:rTopics,words:rWords,practice:rPractice,backup:rBackup})[v.s]();
   const f=el.querySelector('[autofocus]');if(f)f.focus();
 }
 function setup(words,title,back){p={words,title,back,dir:'es',n:Math.min(words.length,20),stage:'setup',ans:'',out:null};v={s:'practice'};render()}
@@ -111,6 +130,13 @@ function parse(text){
 function readN(){const e=document.getElementById('num'),n=e?parseInt(e.value,10):NaN;return Math.max(1,Math.min(p.words.length,isNaN(n)?p.n:n))}
 function act(a,id){
   switch(a){
+    case 'menu':v={s:'menu'};render();break;
+    case 'mode-practice':v={s:'folders'};render();break;
+    case 'mode-study':v={s:'sfolders'};render();break;
+    case 'open-sfolder':v={s:'sfolder',fid:id,hide:'none',rev:[]};render();break;
+    case 'back-sfolders':v={s:'sfolders'};render();break;
+    case 'hide-none':case 'hide-en':case 'hide-es':v.hide=a.slice(5);v.rev=[];render();break;
+    case 'rev':{const y=window.scrollY,i=v.rev.indexOf(id);if(i>=0)v.rev.splice(i,1);else v.rev.push(id);render();window.scrollTo(0,y);break}
     case 'add-folder':{const n=prompt('Nombre de la carpeta (ej. A2.1)');if(n&&n.trim()){data.folders.push({id:uid(),name:n.trim(),topics:[]});save();render()}break}
     case 'open-folder':v={s:'topics',fid:id};render();break;
     case 'del-folder':if(confirm('¿Borrar la carpeta y todo su contenido?')){data.folders=data.folders.filter(f=>f.id!==id);save();render()}break;
