@@ -59,6 +59,8 @@ let v={s:'menu'},p=null;
 const F=()=>data.folders.find(f=>f.id===v.fid);
 const T=()=>F().topics.find(t=>t.id===v.tid);
 const count=f=>f.topics.reduce((n,t)=>n+t.words.length,0);
+const errs=()=>data.folders.flatMap(f=>f.topics.flatMap(t=>t.words.filter(w=>w.err).map(w=>({w,f,t})))).sort((a,b)=>b.w.ko-a.w.ko);
+const findW=id=>data.folders.flatMap(f=>f.topics.flatMap(t=>t.words)).find(w=>w.id===id);
 
 function rFolders(){
   const items=data.folders.slice().sort((a,b)=>cmp(a.name,b.name));
@@ -94,13 +96,24 @@ function rBackup(){
   return `<div class="bar"><button class="icon" data-a="home">‹</button><h1>Copia de seguridad</h1></div><div class="card"><small>Copia este texto y guárdalo (Notas, correo…). Para restaurar, pégalo aquí y pulsa Restaurar.</small><textarea id="bk">${esc(JSON.stringify(data))}</textarea><button class="primary" data-a="copy">Copiar</button><button class="link" data-a="restore">Restaurar desde el texto</button></div>`;
 }
 function rMenu(){
-  return `<div class="center" style="padding-top:70px"><h1 style="flex:none;font-size:34px">Vocab</h1><p>¿Qué quieres hacer?</p><button class="primary" data-a="mode-study">📖 Modo estudio</button><button class="primary" data-a="mode-practice">✍️ Modo práctica</button></div>`;
+  return `<div class="center" style="padding-top:70px"><h1 style="flex:none;font-size:34px">Vocab</h1><p>¿Qué quieres hacer?</p><button class="primary" data-a="mode-study">📖 Modo estudio</button><button class="primary" data-a="mode-practice">✍️ Modo práctica</button><button class="primary" data-a="mode-errors">🔁 Repaso de errores${errs().length?` (${errs().length})`:''}</button></div>`;
 }
 function rSFolders(){
   const items=data.folders.slice().sort((a,b)=>cmp(a.name,b.name));
   return `<div class="bar"><button class="icon" data-a="menu">‹</button><h1>Estudiar</h1></div>`+
   (items.length?'':'<p class="empty">Aún no tienes carpetas. Créalas en el modo práctica.</p>')+
   items.map(f=>`<div class="row" data-a="open-sfolder" data-id="${f.id}"><div class="grow"><b>${esc(f.name)}</b><small>${f.topics.length} temas · ${count(f)} palabras</small></div><span style="color:var(--mu)">›</span></div>`).join('');
+}
+function rErrors(){
+  const list=errs(),h=v.hide||'none';
+  const cell=(w,side)=>(h===side&&!v.rev.includes(w.id))?'<span style="color:var(--mu)">•••</span>':esc(side==='es'?w.es:w.en);
+  const top=`<div class="bar"><button class="icon" data-a="menu">‹</button><h1>Repaso de errores</h1></div>`;
+  if(!list.length)return top+'<p class="empty">Todavía no tienes errores. Las palabras que falles al practicar aparecerán aquí.</p>';
+  const seg=`<div class="seg" style="margin-bottom:6px"><button class="${h==='none'?'on':''}" data-a="hide-none">Todo</button><button class="${h==='en'?'on':''}" data-a="hide-en">Ocultar inglés</button><button class="${h==='es'?'on':''}" data-a="hide-es">Ocultar español</button></div>`;
+  const hint=h==='none'?'':'<small style="margin-bottom:10px">Toca una palabra para ver u ocultar su traducción.</small>';
+  return top+`<button class="primary" data-a="practice-errors" style="margin-bottom:14px">▶ Practicar estos errores (${list.length})</button>`+seg+hint+
+  list.map(({w,f,t})=>`<div class="row"><div class="grow" data-a="rev" data-id="${w.id}"><div class="pair"><span>${cell(w,'es')}</span><span style="color:var(--mu)">${cell(w,'en')}</span></div><small>${esc(f.name)} · ${esc(t.name)} · fallada ${w.ko} ${w.ko===1?'vez':'veces'}</small></div><button class="del" data-a="err-remove" data-id="${w.id}">✕</button></div>`).join('')+
+  `<button class="link" data-a="err-clear" style="color:var(--ko)">Vaciar lista de errores</button>`;
 }
 function rSTopics(){
   const f=F(),items=f.topics.filter(t=>t.words.length).sort((a,b)=>cmp(a.name,b.name)),n=count(f);
@@ -121,7 +134,7 @@ function rSFolder(){
 }
 function render(){
   const el=document.getElementById('app');
-  el.innerHTML=({menu:rMenu,sfolders:rSFolders,stopics:rSTopics,sfolder:rSFolder,folders:rFolders,topics:rTopics,words:rWords,practice:rPractice,backup:rBackup})[v.s]();
+  el.innerHTML=({menu:rMenu,errors:rErrors,sfolders:rSFolders,stopics:rSTopics,sfolder:rSFolder,folders:rFolders,topics:rTopics,words:rWords,practice:rPractice,backup:rBackup})[v.s]();
   const f=el.querySelector('[autofocus]');if(f)f.focus();
 }
 function setup(words,title,back){p={words,title,back,dir:'es',n:Math.min(words.length,20),stage:'setup',ans:'',out:null};v={s:'practice'};render()}
@@ -139,6 +152,10 @@ function act(a,id){
   switch(a){
     case 'menu':v={s:'menu'};render();break;
     case 'mode-practice':v={s:'folders'};render();break;
+    case 'mode-errors':v={s:'errors',hide:'none',rev:[]};render();break;
+    case 'practice-errors':setup(errs().map(e=>e.w),'Repaso de errores',{s:'errors',hide:'none',rev:[]});break;
+    case 'err-remove':{const w=findW(id);if(w){w.err=0;save();render()}break}
+    case 'err-clear':if(confirm('¿Vaciar la lista de errores? Las palabras no se borran, solo dejan de aparecer aquí.')){errs().forEach(e=>{e.w.err=0});save();render()}break;
     case 'mode-study':v={s:'sfolders'};render();break;
     case 'open-sfolder':v={s:'stopics',fid:id};render();break;
     case 'study-all':v={s:'sfolder',fid:v.fid,tid:null,hide:'none',rev:[]};render();break;
@@ -168,7 +185,7 @@ function act(a,id){
     case 'check':{const w=p.queue[0],exp=p.dir==='es'?w.en:w.es,ans=document.getElementById('ans').value;
       const ok=ans.trim()!==''&&exp.split('/').map(norm).includes(norm(ans));
       p.ans=ans;p.out=ok?'ok':'ko';
-      if(ok){w.ok++;p.first++}else{w.ko++;p.fails.push({q:p.dir==='es'?w.es:w.en,exp,ans:ans.trim()})}
+      if(ok){w.ok++;p.first++}else{w.ko++;w.err=1;p.fails.push({q:p.dir==='es'?w.es:w.en,exp,ans:ans.trim()})}
       save();render();p.timer=setTimeout(()=>act('next'),ok?700:1200);break}
     case 'next':{clearTimeout(p.timer);if(!p.out)break;p.queue.shift();p.out=null;p.ans='';if(!p.queue.length)p.stage='done';render();break}
     case 'exit':clearTimeout(p.timer);v=p.back;p=null;render();break;
