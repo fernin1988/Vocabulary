@@ -87,9 +87,9 @@ function rWords(){
 function rPractice(){
   const top=`<div class="bar"><button class="icon" data-a="exit">‹</button><h1>${esc(p.title)}</h1></div>`;
   if(p.stage==='setup')return top+`<div class="center"><h2>${p.words.length} palabras disponibles</h2><div style="width:100%;text-align:left"><small>¿Cuántas quieres practicar? (se eligen al azar)</small><input id="num" type="number" inputmode="numeric" min="1" max="${p.words.length}" value="${p.n}" style="margin-top:6px"></div><div class="seg"><button class="${p.dir==='es'?'on':''}" data-a="dir-es">Español → Inglés</button><button class="${p.dir==='en'?'on':''}" data-a="dir-en">Inglés → Español</button></div><button class="primary" data-a="start">Empezar</button></div>`;
-  if(p.stage==='done')return top+`<div class="center"><h2>¡Terminado! 🎉</h2><p>Aciertos: ${p.first} de ${p.total}</p>${p.fails.length?`<div style="width:100%;text-align:left"><h3>Palabras falladas</h3>${p.fails.map(f=>`<div class="row"><div class="grow"><b>${esc(f.q)}</b><small><span style="color:var(--ok)">Correcto: ${esc(f.exp)}</span> · Escribiste: ${esc(f.ans)||'(en blanco)'}</small></div></div>`).join('')}</div>`:'<p>¡Sin ningún fallo! 👏</p>'}<button class="primary" data-a="start">Practicar de nuevo</button></div>`;
+  if(p.stage==='done')return top+`<div class="center"><h2>¡Terminado! 🎉</h2><p>Aciertos: ${p.first} de ${p.total}</p>${p.review&&p.cleared?`<p>Salen de tu lista de errores: ${p.cleared}</p>`:''}${p.fails.length?`<div style="width:100%;text-align:left"><h3>Palabras falladas</h3>${p.fails.map(f=>`<div class="row"><div class="grow"><b>${esc(f.q)}</b><small><span style="color:var(--ok)">Correcto: ${esc(f.exp)}</span> · Escribiste: ${esc(f.ans)||'(en blanco)'}</small></div></div>`).join('')}</div>`:'<p>¡Sin ningún fallo! 👏</p>'}<button class="primary" data-a="start">Practicar de nuevo</button><button class="primary" data-a="go-menu" style="background:var(--card);color:var(--ac);border:1px solid var(--bd)">🏠 Ir al inicio</button></div>`;
   const w=p.queue[0],q=p.dir==='es'?w.es:w.en,exp=p.dir==='es'?w.en:w.es;
-  const fb=p.out==='ok'?'<div class="fb ok">✓ ¡Correcto!</div>':p.out==='ko'?'<div class="fb ko">✗ Incorrecto</div>':'<div class="fb"></div>';
+  const fb=p.out==='ok'?`<div class="fb ok">✓ ¡Correcto!${p.note?`<br><span style="font-size:14px;font-weight:400">${p.note}</span>`:''}</div>`:p.out==='ko'?'<div class="fb ko">✗ Incorrecto</div>':'<div class="fb"></div>';
   return top+`<div class="prog"><i style="width:${(p.total-p.queue.length)/p.total*100}%"></i></div><small style="text-align:center">${p.dir==='es'?'Escribe en inglés':'Escribe en español'}</small><div class="q">${esc(q)}</div><input id="ans" autofocus autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Tu respuesta (vacío = saltar)" value="${esc(p.ans)}" ${p.out?'readonly':''}>${fb}<button class="primary" data-a="${p.out?'next':'check'}">${p.out?'Siguiente':'Comprobar'}</button>`;
 }
 function rBackup(){
@@ -112,7 +112,7 @@ function rErrors(){
   const seg=`<div class="seg" style="margin-bottom:6px"><button class="${h==='none'?'on':''}" data-a="hide-none">Todo</button><button class="${h==='en'?'on':''}" data-a="hide-en">Ocultar inglés</button><button class="${h==='es'?'on':''}" data-a="hide-es">Ocultar español</button></div>`;
   const hint=h==='none'?'':'<small style="margin-bottom:10px">Toca una palabra para ver u ocultar su traducción.</small>';
   return top+`<button class="primary" data-a="practice-errors" style="margin-bottom:14px">▶ Practicar estos errores (${list.length})</button>`+seg+hint+
-  list.map(({w,f,t})=>`<div class="row"><div class="grow" data-a="rev" data-id="${w.id}"><div class="pair"><span>${cell(w,'es')}</span><span style="color:var(--mu)">${cell(w,'en')}</span></div><small>${esc(f.name)} · ${esc(t.name)} · fallada ${w.ko} ${w.ko===1?'vez':'veces'}</small></div><button class="del" data-a="err-remove" data-id="${w.id}">✕</button></div>`).join('')+
+  list.map(({w,f,t})=>`<div class="row"><div class="grow" data-a="rev" data-id="${w.id}"><div class="pair"><span>${cell(w,'es')}</span><span style="color:var(--mu)">${cell(w,'en')}</span></div><small>${esc(f.name)} · ${esc(t.name)} · fallada ${w.ko} ${w.ko===1?'vez':'veces'}${w.rc?` · ${w.rc}/2 aciertos`:''}</small></div><button class="del" data-a="err-remove" data-id="${w.id}">✕</button></div>`).join('')+
   `<button class="link" data-a="err-clear" style="color:var(--ko)">Vaciar lista de errores</button>`;
 }
 function rSTopics(){
@@ -152,8 +152,9 @@ function act(a,id){
   switch(a){
     case 'menu':v={s:'menu'};render();break;
     case 'mode-practice':v={s:'folders'};render();break;
+    case 'go-menu':clearTimeout(p&&p.timer);p=null;v={s:'menu'};render();break;
     case 'mode-errors':v={s:'errors',hide:'none',rev:[]};render();break;
-    case 'practice-errors':setup(errs().map(e=>e.w),'Repaso de errores',{s:'errors',hide:'none',rev:[]});break;
+    case 'practice-errors':{setup(errs().map(e=>e.w),'Repaso de errores',{s:'errors',hide:'none',rev:[]});p.review=true;break}
     case 'err-remove':{const w=findW(id);if(w){w.err=0;save();render()}break}
     case 'err-clear':if(confirm('¿Vaciar la lista de errores? Las palabras no se borran, solo dejan de aparecer aquí.')){errs().forEach(e=>{e.w.err=0});save();render()}break;
     case 'mode-study':v={s:'sfolders'};render();break;
@@ -181,12 +182,17 @@ function act(a,id){
     case 'practice-topic':setup(T().words,T().name,{s:'words',fid:v.fid,tid:v.tid});break;
     case 'dir-es':p.n=readN();p.dir='es';render();break;
     case 'dir-en':p.n=readN();p.dir='en';render();break;
-    case 'start':{p.n=readN();const a=p.words.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}p.queue=a.slice(0,p.n);p.total=p.queue.length;p.first=0;p.fails=[];clearTimeout(p.timer);p.ans='';p.out=null;p.stage='q';render();break}
+    case 'start':{if(p.review){p.words=p.words.filter(x=>x.err);if(!p.words.length){p=null;v={s:'errors',hide:'none',rev:[]};render();break}}p.n=readN();const a=p.words.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}p.queue=a.slice(0,p.n);p.total=p.queue.length;p.first=0;p.fails=[];p.cleared=0;clearTimeout(p.timer);p.ans='';p.out=null;p.stage='q';render();break}
     case 'check':{const w=p.queue[0],exp=p.dir==='es'?w.en:w.es,ans=document.getElementById('ans').value;
       const ok=ans.trim()!==''&&exp.split('/').map(norm).includes(norm(ans));
       p.ans=ans;p.out=ok?'ok':'ko';
-      if(ok){w.ok++;p.first++}else{w.ko++;w.err=1;p.fails.push({q:p.dir==='es'?w.es:w.en,exp,ans:ans.trim()})}
-      save();render();p.timer=setTimeout(()=>act('next'),ok?700:1200);break}
+      p.note='';
+      if(ok){w.ok++;p.first++;
+        if(p.review&&w.err){w.rc=(w.rc||0)+1;
+          if(w.rc>=2){w.err=0;w.rc=0;p.cleared++;p.note='Ya sale de tu lista de errores 🎉'}
+          else p.note='Acierto 1 de 2 para salir de la lista'}
+      }else{w.ko++;w.err=1;w.rc=0;p.fails.push({q:p.dir==='es'?w.es:w.en,exp,ans:ans.trim()})}
+      save();render();p.timer=setTimeout(()=>act('next'),ok?(p.note?1300:700):1200);break}
     case 'next':{clearTimeout(p.timer);if(!p.out)break;p.queue.shift();p.out=null;p.ans='';if(!p.queue.length)p.stage='done';render();break}
     case 'exit':clearTimeout(p.timer);v=p.back;p=null;render();break;
     case 'backup':v={s:'backup'};render();break;
