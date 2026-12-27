@@ -28,6 +28,10 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 small{display:block;color:var(--mu);font-size:13px}
 .del{opacity:.6;padding:6px}
 .primary{background:var(--ac);color:#fff;border-radius:12px;padding:14px;font-weight:600;width:100%}
+.sec{background:var(--card);color:var(--ac);border:1px solid var(--bd);border-radius:12px;padding:14px;font-weight:600;width:100%}
+.addrow{display:flex;gap:8px;margin-bottom:14px}
+.chk{font-size:26px;padding:0 4px;color:var(--ac)}
+.done{text-decoration:line-through;color:var(--mu)}
 .link{color:var(--ac);display:block;margin:18px auto 0;padding:8px}
 .empty,.center p{color:var(--mu);text-align:center}
 input,textarea{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:12px;width:100%;margin-bottom:8px}
@@ -48,7 +52,7 @@ textarea{min-height:150px;font-family:ui-monospace,monospace;font-size:14px}
 <div id="app"></div>
 <script>
 const KEY='vocab-data-v1';
-const load=()=>{try{const s=localStorage.getItem(KEY);if(s)return JSON.parse(s)}catch(e){}return{folders:[]}};
+const load=()=>{try{const s=localStorage.getItem(KEY);if(s){const d=JSON.parse(s);d.todos=Array.isArray(d.todos)?d.todos:[];return d}}catch(e){}return{folders:[],todos:[]}};
 let data=load();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}};
 const uid=()=>Math.random().toString(36).slice(2,9);
@@ -96,13 +100,22 @@ function rBackup(){
   return `<div class="bar"><button class="icon" data-a="home">‹</button><h1>Copia de seguridad</h1></div><div class="card"><small>Copia este texto y guárdalo (Notas, correo…). Para restaurar, pégalo aquí y pulsa Restaurar.</small><textarea id="bk">${esc(JSON.stringify(data))}</textarea><button class="primary" data-a="copy">Copiar</button><button class="link" data-a="restore">Restaurar desde el texto</button></div>`;
 }
 function rMenu(){
-  return `<div class="center" style="padding-top:70px"><h1 style="flex:none;font-size:34px">Vocab</h1><p>¿Qué quieres hacer?</p><button class="primary" data-a="mode-study">📖 Modo estudio</button><button class="primary" data-a="mode-practice">✍️ Modo práctica</button><button class="primary" data-a="mode-errors">🔁 Repaso de errores${errs().length?` (${errs().length})`:''}</button></div>`;
+  return `<div class="center" style="padding-top:36px"><h1 style="flex:none;font-size:34px">Vocab</h1><p>¿Qué quieres hacer?</p><button class="primary" data-a="mode-study">📖 Modo estudio</button><button class="primary" data-a="mode-practice">✍️ Modo práctica</button><button class="primary" data-a="mode-errors">🔁 Repaso de errores${errs().length?` (${errs().length})`:''}</button><button class="primary" data-a="mode-todo">✅ To Do${data.todos.some(t=>!t.done)?` (${data.todos.filter(t=>!t.done).length})`:''}</button><small style="margin-top:10px">Copia de seguridad</small><button class="sec" data-a="export">💾 Guardar copia (.txt)</button><button class="sec" data-a="restore-file">📂 Restaurar copia</button><input type="file" id="bkfile" accept=".txt,.json,text/plain,application/json" hidden></div>`;
 }
 function rSFolders(){
   const items=data.folders.slice().sort((a,b)=>cmp(a.name,b.name));
   return `<div class="bar"><button class="icon" data-a="menu">‹</button><h1>Estudiar</h1></div>`+
   (items.length?'':'<p class="empty">Aún no tienes carpetas. Créalas en el modo práctica.</p>')+
   items.map(f=>`<div class="row" data-a="open-sfolder" data-id="${f.id}"><div class="grow"><b>${esc(f.name)}</b><small>${f.topics.length} temas · ${count(f)} palabras</small></div><span style="color:var(--mu)">›</span></div>`).join('');
+}
+function rTodo(){
+  const pend=data.todos.filter(t=>!t.done),done=data.todos.filter(t=>t.done);
+  const row=t=>`<div class="row"><button class="chk" data-a="todo-toggle" data-id="${t.id}">${t.done?'☑':'☐'}</button><div class="grow ${t.done?'done':''}" data-a="todo-toggle" data-id="${t.id}">${esc(t.text)}</div><button class="del" data-a="todo-del" data-id="${t.id}">✕</button></div>`;
+  return `<div class="bar"><button class="icon" data-a="menu">‹</button><h1>To Do</h1></div>`+
+  `<div class="addrow"><input id="tdnew" placeholder="Nueva tarea" autocomplete="off" style="margin:0"><button class="primary" data-a="todo-add" style="width:auto;padding:0 20px">＋</button></div>`+
+  (data.todos.length?'':'<p class="empty">No tienes tareas. Añade la primera arriba.</p>')+
+  (pend.length?`<small style="margin-bottom:8px">Pendientes · ${pend.length}</small>`+pend.map(row).join(''):(data.todos.length?'<p class="empty">¡Todo hecho! 🎉</p>':''))+
+  (done.length?`<small style="margin:14px 0 8px">Completadas · ${done.length}</small>`+done.map(row).join('')+`<button class="link" data-a="todo-clear" style="color:var(--ko)">Borrar completadas</button>`:'');
 }
 function rErrors(){
   const list=errs(),h=v.hide||'none';
@@ -134,7 +147,7 @@ function rSFolder(){
 }
 function render(){
   const el=document.getElementById('app');
-  el.innerHTML=({menu:rMenu,errors:rErrors,sfolders:rSFolders,stopics:rSTopics,sfolder:rSFolder,folders:rFolders,topics:rTopics,words:rWords,practice:rPractice,backup:rBackup})[v.s]();
+  el.innerHTML=({menu:rMenu,todo:rTodo,errors:rErrors,sfolders:rSFolders,stopics:rSTopics,sfolder:rSFolder,folders:rFolders,topics:rTopics,words:rWords,practice:rPractice,backup:rBackup})[v.s]();
   const f=el.querySelector('[autofocus]');if(f)f.focus();
 }
 function setup(words,title,back){p={words,title,back,dir:'es',n:Math.min(words.length,20),stage:'setup',ans:'',out:null};v={s:'practice'};render()}
@@ -148,6 +161,24 @@ function parse(text){
   return res;
 }
 function readN(){const e=document.getElementById('num'),n=e?parseInt(e.value,10):NaN;return Math.max(1,Math.min(p.words.length,isNaN(n)?p.n:n))}
+async function exportBackup(){
+  const text=JSON.stringify(data),name='vocab-copia-'+new Date().toLocaleDateString('sv')+'.txt';
+  try{
+    const file=new File([text],name,{type:'text/plain'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}
+  }catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.download=name;
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+function importData(d){
+  if(!d||!Array.isArray(d.folders)){alert('El fichero no es una copia válida');return}
+  d.todos=Array.isArray(d.todos)?d.todos:[];
+  const nw=d.folders.reduce((n,f)=>n+count(f),0);
+  if(!confirm(`Se restaurarán ${d.folders.length} carpetas, ${nw} palabras y ${d.todos.length} tareas. Esto reemplaza lo que tienes ahora. ¿Continuar?`))return;
+  data=d;save();v={s:'menu'};render();alert('Copia restaurada ✔');
+}
 function act(a,id){
   switch(a){
     case 'menu':v={s:'menu'};render();break;
@@ -197,9 +228,14 @@ function act(a,id){
     case 'exit':clearTimeout(p.timer);v=p.back;p=null;render();break;
     case 'backup':v={s:'backup'};render();break;
     case 'copy':{const t=document.getElementById('bk');t.select();try{navigator.clipboard.writeText(t.value)}catch(e){document.execCommand('copy')}break}
-    case 'restore':{try{const d=JSON.parse(document.getElementById('bk').value);
-      if(d&&Array.isArray(d.folders)&&confirm('Esto reemplaza todo lo que tienes ahora. ¿Continuar?')){data=d;save();v={s:'folders'};render()}}
-      catch(e){alert('El texto no es una copia válida')}break}
+    case 'restore':{try{importData(JSON.parse(document.getElementById('bk').value))}catch(e){alert('El texto no es una copia válida')}break}
+    case 'export':exportBackup();break;
+    case 'restore-file':{const i=document.getElementById('bkfile');if(i)i.click();break}
+    case 'mode-todo':v={s:'todo'};render();break;
+    case 'todo-add':{const el=document.getElementById('tdnew'),t=el.value.trim();if(t){data.todos.push({id:uid(),text:t,done:false});save();render();document.getElementById('tdnew').focus()}break}
+    case 'todo-toggle':{const t=data.todos.find(x=>x.id===id);if(t){t.done=!t.done;save();const y=window.scrollY;render();window.scrollTo(0,y)}break}
+    case 'todo-del':data.todos=data.todos.filter(x=>x.id!==id);save();render();break;
+    case 'todo-clear':if(confirm('¿Borrar todas las tareas completadas?')){data.todos=data.todos.filter(x=>!x.done);save();render()}break;
   }
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)act(b.dataset.a,b.dataset.id)});
@@ -207,6 +243,14 @@ document.addEventListener('keydown',e=>{
   if(e.key!=='Enter')return;
   if(v.s==='practice'&&p&&p.stage==='q'){e.preventDefault();act(p.out?'next':'check')}
   else if(v.s==='words'&&e.target.id==='en'){e.preventDefault();act('add-word')}
+  else if(v.s==='todo'&&e.target.id==='tdnew'){e.preventDefault();act('todo-add')}
+});
+document.addEventListener('change',e=>{
+  if(e.target.id!=='bkfile')return;
+  const f=e.target.files&&e.target.files[0];if(!f)return;
+  const inp=e.target,r=new FileReader();
+  r.onload=()=>{try{importData(JSON.parse(r.result))}catch(err){alert('El fichero no es una copia válida')}inp.value=''};
+  r.readAsText(f);
 });
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 render();
